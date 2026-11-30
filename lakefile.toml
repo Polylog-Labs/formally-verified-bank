@@ -1,0 +1,11 @@
+name = "bank"
+version = "0.1.0"
+srcDir = "formal"
+defaultTargets = ["Bank"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+
+[[lean_lib]]
+name = "Bank"

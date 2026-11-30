@@ -1,0 +1,23 @@
+name: Verify bank
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean toolchain manager
+        run: sudo apt-get update && sudo apt-get install -y elan
+      - name: Install pinned Solidity compiler
+        run: |
+          curl --fail --silent --show-error --location \
+            'https://raw.githubusercontent.com/ethereum/solc-bin/gh-pages/linux-amd64/solc-linux-amd64-v0.8.24+commit.e11b9ed9' \
+            --output "$RUNNER_TEMP/solc"
+          echo "fb03a29a517452b9f12bcf459ef37d0a543765bb3bbc911e70a87d6a37c30d5f  $RUNNER_TEMP/solc" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/solc"
+          echo "SOLC=$RUNNER_TEMP/solc" >> "$GITHUB_ENV"
+      - run: ./scripts/verify.sh
+      - run: ./scripts/mutation.sh
