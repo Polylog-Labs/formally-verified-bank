@@ -2,11 +2,22 @@ import Bank.Execution
 
 open Bank
 
+-- A single-user history can use this deliberately constant mapping key.
+-- The example satisfies exactly the storage assumptions for observing Alice.
+private def exampleHash : Word → Word → Word := fun _ _ => 17
+
+example : LayoutOn exampleHash (fun u => u == 7) := by
+  constructor
+  · intro u v hu hv _
+    simp only [beq_iff_eq] at hu hv
+    exact hu.trans hv.symm
+  · intro _ _
+    simp [Apart, exampleHash]
+
 /-- One worked example. The proofs quantify over arbitrary inputs. -/
 def main (args : List String) : IO Unit := do
   let initialStore := put (fun _ => 0) 0 42
-  -- For this example a single mapping entry at key 17 is enough.
-  let input : Inputs := ⟨7, 8, 0, 100000, 5, initialStore, (fun _ _ => 17), 0, 0⟩
+  let input : Inputs := ⟨7, 8, 0, 100000, 5, initialStore, exampleHash, 0, 0⟩
   let accepts : Call → Reply := fun _ => .yes
   let .ok got calls _ _ := runMethod .deposit input accepts
     | throw (IO.userError "bytecode did not commit")

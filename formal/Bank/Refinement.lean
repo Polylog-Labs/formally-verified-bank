@@ -46,12 +46,12 @@ theorem read_other (s : Storage) (k v x : Word) (h : x ≠ k) : put s k v x = s 
 
 /-- For every caller, amount, raw storage, call value and token reply function,
 the computed EVM outcome equals the independently stated bank transition. -/
-theorem bytecode_eq_spec (k : Method) (i : Inputs) (layout : Layout i.hash)
+theorem bytecode_eq_spec_at (k : Method) (i : Inputs) (apart : Apart i.hash i.caller)
     (token : Call → Reply) : runMethod k i token = specification k i token := by
   let loc := i.hash (i.caller.zeroExtend 256) 1#256
-  have h3 : loc ≠ 3#256 := layout.apart _ 3 (by decide)
-  have h2 : 2#256 ≠ loc := Ne.symm (layout.apart _ 2 (by decide))
-  have h0 : 0#256 ≠ loc := Ne.symm (layout.apart _ 0 (by decide))
+  have h3 : loc ≠ 3#256 := apart 3 (by decide)
+  have h2 : 2#256 ≠ loc := Ne.symm (apart 2 (by decide))
+  have h0 : 0#256 ≠ loc := Ne.symm (apart 0 (by decide))
   have r3 := read_other i.store 3#256 1#256 loc h3
   have r2 := fun (v : Word) => read_other (put i.store 3#256 1#256) loc v 2#256 h2
   have r0 := fun (v : Word) => read_other (put i.store 3#256 1#256) loc v 0#256 h0
@@ -92,4 +92,8 @@ theorem bytecode_eq_spec (k : Method) (i : Inputs) (layout : Layout i.hash)
     all_goals by_cases ht : i.arg.toNat ≤ (i.store 2#256).toNat
     all_goals dsimp only [loc] at hb
     all_goals simp [hb, ht, sub_nat]
+theorem bytecode_eq_spec (k : Method) (i : Inputs) (layout : Layout i.hash)
+    (token : Call → Reply) : runMethod k i token = specification k i token :=
+  bytecode_eq_spec_at k i (layout.apart _) token
+
 end Bank

@@ -26,15 +26,40 @@ theorem deploys_bank (i : Inputs) (token : Address) (policy : Call → Reply)
     List.map_nil, fresh, Paths.runtimeWords, imageWords, List.map_map]
   rfl
 
-theorem fresh_observation (hash : Word → Word → Word) (layout : Layout hash) (token : Address) (r : Nat) :
-    observe hash (fresh token r) = initial r := by
-  simp only [observe, fresh, initial, put, if_neg (by decide : (2 : Word) ≠ 0), Ledger.mk.injEq,
-    and_true]
+private theorem fresh_observation_on (hash : Word → Word → Word) (users : Address → Bool)
+    (layout : LayoutOn hash users) (token : Address) (r : Nat) :
+    observeOn users hash (fresh token r) = initial r := by
+  simp only [observeOn, observe, fresh, initial, put, if_neg (by decide : (2 : Word) ≠ 0),
+    Ledger.mk.injEq, and_true]
   constructor
   case right => rfl
   funext u
-  simp only [if_neg (layout.apart u 0 (by decide))]
-  rfl
+  by_cases hu : users u
+  · simp only [hu, if_true, if_neg (layout.apart u hu 0 (by decide))]
+    rfl
+  · simp [hu]
+
+theorem fresh_observation (hash : Word → Word → Word) (layout : Layout hash) (token : Address) (r : Nat) :
+    observe hash (fresh token r) = initial r := by
+  simpa using fresh_observation_on hash _ (layout.on (fun _ => true)) token r
+
+/-- Membership in the finite set of callers of this particular history. -/
+def participated {bank : Address} (events : List (Event bank)) (u : Address) : Bool :=
+  (events.filterMap Event.caller?).contains u
+
+/-- Conservation over distinct participants and solvency, assuming separation
+only for their storage entries. The projection gives unobserved accounts zero
+weight in the sum. It makes no claim about reads at their storage keys. -/
+theorem participants_safe (hash : Word → Word → Word) (bank token : Address)
+    (prefunding : Word) (events : List (Event bank)) (layout : LayoutOn hash (participated events)) :
+    ∃ last, events.foldlM (advance hash bank) (fresh token prefunding.toNat) = some last ∧
+      mass (observeOn (participated events) hash last) = (last.store 2).toNat ∧
+      (last.store 2).toNat ≤ last.reserves := by
+  apply history_safe_on hash _ layout
+  · intro e he u hu
+    exact List.contains_iff_mem.mpr (List.mem_filterMap.mpr ⟨e, he, hu⟩)
+  · rw [fresh_observation_on _ _ layout]
+    exact initial_invariant _
 
 /-- Solvency and exact conservation after any finite history starting at deployment. -/
 theorem bank_always_safe (hash : Word → Word → Word) (layout : Layout hash) (bank token : Address)
