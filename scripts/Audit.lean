@@ -5,11 +5,12 @@ import Lean.Elab.Command
 open Lean Elab Command in
 run_cmd do
   let allowed := [`propext, `Quot.sound, `Classical.choice]
-  -- Check everything declared by the project, including the computed path certificates.
+  -- Select by defining module so private and out-of-namespace declarations are included.
   let env ← getEnv
   let mut count := 0
   for (name, info) in env.constants.toList do
-    if `Bank |>.isPrefixOf name then
+    let some idx := env.getModuleIdxFor? name | continue
+    if `Bank |>.isPrefixOf env.header.moduleNames[idx.toNat]! then
       if info.isUnsafe then throwError "unsafe declaration: {name}"
       if let .axiomInfo _ := info then throwError "project axiom: {name}"
       if let .thmInfo _ := info then

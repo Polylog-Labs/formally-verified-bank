@@ -71,7 +71,7 @@ private theorem has_selector (l : Word) :
 
 /-- Every calldata byte string of length below 2^64, including unknown
 selectors and malformed arguments, has the specified runtime outcome. -/
-theorem runtime_eq_interface (i : Inputs) (layout : Layout i.hash) (policy : Call → Reply)
+theorem runtime_eq_interface_at (i : Inputs) (apart : Apart i.hash i.caller) (policy : Call → Reply)
     (bound : i.dataLength.toNat < 2^64) :
     (execute runtime (rawABI runtime)).interpret i policy = interfaceSpec i policy := by
   rw [Dispatch.all_paths]
@@ -87,8 +87,8 @@ theorem runtime_eq_interface (i : Inputs) (layout : Layout i.hash) (policy : Cal
   erw [size32 Dispatch.balance ⟨_,rfl⟩, size32 Paths.withdraw ⟨_,rfl⟩,
     size0 (Paths.getter (.load 2)) ⟨_,rfl⟩, size32 Paths.deposit ⟨_,rfl⟩,
     size0 (Paths.getter (.bin .band (.load 0) Paths.mask)) ⟨_,rfl⟩]
-  have wd := bytecode_eq_spec .withdraw i layout policy
-  have dp := bytecode_eq_spec .deposit i layout policy
+  have wd := bytecode_eq_spec_at .withdraw i apart policy
+  have dp := bytecode_eq_spec_at .deposit i apart policy
   rw [runMethod, Method.selector, Paths.withdraw_paths] at wd
   rw [runMethod, Method.selector, Paths.deposit_paths] at dp
   rw [wd, dp]
@@ -101,6 +101,11 @@ theorem runtime_eq_interface (i : Inputs) (layout : Layout i.hash) (policy : Cal
     first | rw [if_pos clean, if_pos clean] | rw [if_neg clean, if_neg clean] | rfl
   all_goals rfl
 
+theorem runtime_eq_interface (i : Inputs) (layout : Layout i.hash) (policy : Call → Reply)
+    (bound : i.dataLength.toNat < 2^64) :
+    (execute runtime (rawABI runtime)).interpret i policy = interfaceSpec i policy :=
+  runtime_eq_interface_at i (layout.apart _) policy bound
+
 /-- CALLDATALOAD reads 32 big-endian bytes, padding the suffix with zeroes. -/
 def calldataWord (data : ByteArray) (offset : Nat) : Word :=
   (List.range 32).foldl (fun w j =>
@@ -110,12 +115,18 @@ def withCalldata (i : Inputs) (data : ByteArray) : Inputs :=
   {i with dataLength := BitVec.ofNat 256 data.size,
           firstWord := calldataWord data 0, arg := calldataWord data 4}
 
-theorem calldata_refines (i : Inputs) (layout : Layout i.hash) (policy : Call → Reply)
+theorem calldata_refines_at (i : Inputs) (apart : Apart i.hash i.caller) (policy : Call → Reply)
     (data : ByteArray) (bound : data.size < 2^64) :
     (execute runtime (rawABI runtime)).interpret (withCalldata i data) policy =
       interfaceSpec (withCalldata i data) policy := by
-  apply runtime_eq_interface (withCalldata i data) layout
+  apply runtime_eq_interface_at (withCalldata i data) apart
   simp only [withCalldata, BitVec.toNat_ofNat]
   omega
+
+theorem calldata_refines (i : Inputs) (layout : Layout i.hash) (policy : Call → Reply)
+    (data : ByteArray) (bound : data.size < 2^64) :
+    (execute runtime (rawABI runtime)).interpret (withCalldata i data) policy =
+      interfaceSpec (withCalldata i data) policy :=
+  calldata_refines_at i (layout.apart _) policy data bound
 
 end Bank

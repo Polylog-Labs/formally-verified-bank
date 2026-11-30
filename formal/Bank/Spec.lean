@@ -26,11 +26,23 @@ inductive Outcome where
 
 def key (i : Inputs) (u : Address) := i.hash (u.zeroExtend 256) 1
 
-/-- The only cryptographic premise: distinct users' mapping entries are
-disjoint and none overlaps a scalar the contract reads or writes. -/
+/-- The caller's entry cannot alias the token, total, or reentrancy guard. -/
+def Apart (hash : Word → Word → Word) (u : Address) : Prop :=
+  ∀ k ∈ ([0,2,3] : List Word), hash (u.zeroExtend 256) 1 ≠ k
+
+/-- Storage separation restricted to the accounts observed in a history. -/
+structure LayoutOn (hash : Word → Word → Word) (users : Address → Bool) : Prop where
+  unique : ∀ u v, users u → users v → hash (u.zeroExtend 256) 1 = hash (v.zeroExtend 256) 1 → u = v
+  apart : ∀ u, users u → Apart hash u
+
+/-- Global separation for statements that observe balances at every address. -/
 structure Layout (hash : Word → Word → Word) : Prop where
   unique : ∀ u v : Address, hash (u.zeroExtend 256) 1 = hash (v.zeroExtend 256) 1 → u = v
-  apart : ∀ u : Address, ∀ k ∈ ([0,2,3] : List Word), hash (u.zeroExtend 256) 1 ≠ k
+  apart : ∀ u : Address, Apart hash u
+
+theorem Layout.on {hash : Word → Word → Word} (layout : Layout hash) (users : Address → Bool) :
+    LayoutOn hash users :=
+  ⟨fun u v _ _ => layout.unique u v, fun u _ => layout.apart u⟩
 
 def asset (s : Storage) : Address := (s 0).truncate 160
 
